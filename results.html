@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEUROSCAN — Analysis Results</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --cyan: #00f5ff;
+    --cyan-dim: rgba(0,245,255,0.15);
+    --cyan-glow: rgba(0,245,255,0.4);
+    --red: #ff2d55;
+    --red-dim: rgba(255,45,85,0.2);
+    --amber: #ffb800;
+    --green: #00ff88;
+    --bg: #050a0f;
+    --bg2: #080e17;
+    --panel: rgba(0,20,40,0.85);
+    --border: rgba(0,245,255,0.2);
+    --border-bright: rgba(0,245,255,0.7);
+    --text: #c8e8f5;
+    --text-dim: rgba(200,232,245,0.5);
+    --font-display: 'Orbitron', monospace;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-body: 'Rajdhani', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* ─── GRID BACKGROUND ─── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridDrift 30s linear infinite;
+  }
+
+  @keyframes gridDrift {
+    0% { background-position: 0 0; }
+    100% { background-position: 40px 40px; }
+  }
+
+  /* ─── SCAN LINE OVERLAY ─── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 1;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.12) 2px,
+      rgba(0,0,0,0.12) 4px
+    );
+    pointer-events: none;
+    animation: scanMove 8s linear infinite;
+  }
+
+  @keyframes scanMove {
+    0% { background-position: 0 0; }
+    100% { background-position: 0 100px; }
+  }
+
+  /* ─── AMBIENT GLOW ─── */
+  .ambient {
+    position: fixed; pointer-events: none; z-index: 0;
+    border-radius: 50%; filter: blur(100px);
+  }
+  .ambient-1 { width: 600px; height: 600px; top: -200px; left: -200px; background: radial-gradient(circle, rgba(0,245,255,0.07), transparent 70%); animation: drift1 20s ease-in-out infinite; }
+  .ambient-2 { width: 500px; height: 500px; bottom: -150px; right: -150px; background: radial-gradient(circle, rgba(255,45,85,0.06), transparent 70%); animation: drift2 25s ease-in-out infinite; }
+  .ambient-3 { width: 400px; height: 400px; top: 40%; left: 40%; transform: translate(-50%,-50%); background: radial-gradient(circle, rgba(0,255,136,0.04), transparent 70%); animation: drift3 18s ease-in-out infinite; }
+
+  @keyframes drift1 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(60px,40px)} }
+  @keyframes drift2 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(-50px,-30px)} }
+  @keyframes drift3 { 0%,100%{transform:translate(-50%,-50%)} 50%{transform:translate(-45%,-55%) scale(1.2)} }
+
+  /* ─── WRAPPER ─── */
+  .wrapper {
+    position: relative; z-index: 2;
+    max-width: 1500px; margin: 0 auto;
+    padding: 2rem;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.5rem 2.5rem;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    backdrop-filter: blur(20px);
+    margin-bottom: 2rem;
+    position: relative;
+    clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 30px 100%, 0 calc(100% - 30px));
+  }
+
+  header::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, var(--cyan-dim), transparent 40%, transparent 60%, rgba(255,45,85,0.05));
+    pointer-events: none;
+  }
+
+  .logo-block { display: flex; align-items: center; gap: 1.25rem; }
+
+  .hex-icon {
+    width: 52px; height: 52px; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .hex-icon svg { width: 100%; height: 100%; position: absolute; inset: 0; }
+  .hex-icon span { font-size: 1.6rem; position: relative; z-index: 1; animation: iconPulse 3s ease-in-out infinite; }
+
+  @keyframes iconPulse { 0%,100%{filter:drop-shadow(0 0 6px var(--cyan))} 50%{filter:drop-shadow(0 0 18px var(--cyan))} }
+
+  .logo-text h1 {
+    font-family: var(--font-display);
+    font-size: 1.6rem; font-weight: 900;
+    color: var(--cyan);
+    letter-spacing: 0.15em;
+    text-shadow: 0 0 20px var(--cyan-glow);
+    line-height: 1;
+  }
+
+  .logo-text p {
+    font-family: var(--font-mono);
+    font-size: 0.7rem; color: var(--text-dim);
+    letter-spacing: 0.2em; text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .header-right { display: flex; align-items: center; gap: 2rem; }
+
+  .status-indicator {
+    display: flex; align-items: center; gap: 0.6rem;
+    font-family: var(--font-mono); font-size: 0.75rem;
+    color: var(--green); letter-spacing: 0.1em;
+  }
+
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 10px var(--green);
+    animation: blink 2s ease-in-out infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .sys-time {
+    font-family: var(--font-mono); font-size: 0.8rem;
+    color: var(--text-dim); letter-spacing: 0.05em;
+    border-left: 1px solid var(--border); padding-left: 2rem;
+  }
+
+  /* ─── NAVIGATION ─── */
+  .nav-bar {
+    display: flex; align-items: center; justify-content: center;
+    gap: 2rem;
+    margin-bottom: 2rem;
+    padding: 1rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+  }
+
+  .nav-item {
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    text-decoration: none;
+    padding: 0.5rem 1.5rem;
+    border: 1px solid var(--border);
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .nav-item.active {
+    color: var(--cyan);
+    border-color: var(--cyan);
+    background: var(--cyan-dim);
+    box-shadow: 0 0 20px var(--cyan-glow);
+  }
+
+  .nav-item:hover:not(.active) {
+    color: var(--cyan);
+    border-color: var(--cyan);
+    transform: translateY(-2px);
+  }
+
+  /* ─── GRID LAYOUT ─── */
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: 1.5rem;
+  }
+
+  /* ─── PANELS ─── */
+  .panel {
+    background: var(--panel);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    animation: scanLine 4s ease-in-out infinite;
+  }
+
+  @keyframes scanLine {
+    0%,100%{opacity:0.4} 50%{opacity:1}
+  }
+
+  .panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.25rem 1.75rem;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+
+  .panel-title {
+    font-family: var(--font-display); font-size: 0.75rem;
+    font-weight: 700; letter-spacing: 0.2em;
+    color: var(--cyan); text-transform: uppercase;
+  }
+
+  .panel-tag {
+    font-family: var(--font-mono); font-size: 0.65rem;
+    color: var(--text-dim); letter-spacing: 0.15em;
+    border: 1px solid var(--border); padding: 3px 8px;
+  }
+
+  .panel-body { padding: 1.75rem; }
+
+  /* ─── CORNER DECORATIONS ─── */
+  .corner-br {
+    position: absolute; bottom: 0; right: 0;
+    width: 20px; height: 20px;
+    border-bottom: 2px solid var(--cyan);
+    border-right: 2px solid var(--cyan);
+    opacity: 0.6;
+  }
+
+  .corner-tl-accent {
+    position: absolute; top: 0; left: 0;
+    width: 20px; height: 20px;
+    border-top: 2px solid var(--cyan);
+    border-left: 2px solid var(--cyan);
+    opacity: 0.6;
+  }
+
+  /* ─── METRICS ─── */
+  .metrics-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .metric {
+    border: 1px solid var(--border);
+    padding: 1.25rem;
+    position: relative;
+    text-align: center;
+    background: rgba(0,245,255,0.02);
+    transition: all 0.3s;
+  }
+
+  .metric:hover { border-color: var(--cyan); background: rgba(0,245,255,0.05); }
+
+  .metric-label {
+    font-family: var(--font-mono); font-size: 0.62rem;
+    color: var(--text-dim); letter-spacing: 0.18em;
+    text-transform: uppercase; margin-bottom: 0.6rem;
+  }
+
+  .metric-value {
+    font-family: var(--font-display); font-size: 2.5rem;
+    font-weight: 900; line-height: 1;
+    color: var(--cyan);
+    text-shadow: 0 0 20px var(--cyan-glow);
+    animation: valueAppear 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .metric-value.warn { color: var(--amber); text-shadow: 0 0 20px rgba(255,184,0,0.5); }
+  .metric-value.danger { color: var(--red); text-shadow: 0 0 20px rgba(255,45,85,0.5); }
+  .metric-value.good { color: var(--green); text-shadow: 0 0 20px rgba(0,255,136,0.5); }
+
+  @keyframes valueAppear {
+    from { opacity: 0; transform: translateY(10px) scale(0.9); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .metric-unit {
+    font-family: var(--font-mono); font-size: 0.65rem;
+    color: var(--text-dim); letter-spacing: 0.1em;
+    margin-top: 0.3rem;
+  }
+
+  /* ─── PROGRESS BAR ─── */
+  .risk-section { margin-bottom: 1.5rem; }
+
+  .risk-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 0.75rem;
+  }
+
+  .risk-label {
+    font-family: var(--font-mono); font-size: 0.68rem;
+    color: var(--text-dim); letter-spacing: 0.15em; text-transform: uppercase;
+  }
+
+  .risk-pct {
+    font-family: var(--font-display); font-size: 0.85rem;
+    color: var(--cyan); letter-spacing: 0.1em;
+  }
+
+  .risk-bar-track {
+    height: 6px; background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border); position: relative;
+    overflow: hidden;
+  }
+
+  .risk-bar-fill {
+    height: 100%; width: 0;
+    transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+  }
+
+  .risk-bar-fill::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.3) 50%, transparent 100%);
+    animation: shimmer 2s linear infinite;
+    background-size: 200% 100%;
+  }
+
+  @keyframes shimmer { to { background-position: 200% 0; } }
+
+  .risk-bar-fill.low { background: linear-gradient(90deg, #00ff88, #00d4ff); }
+  .risk-bar-fill.moderate { background: linear-gradient(90deg, #ffb800, #ff6b00); }
+  .risk-bar-fill.high { background: linear-gradient(90deg, #ff6b00, #ff2d55); }
+  .risk-bar-fill.critical { background: linear-gradient(90deg, #ff2d55, #ff0066); }
+
+  .risk-status {
+    margin-top: 0.75rem;
+    display: flex; align-items: center; gap: 0.75rem;
+  }
+
+  .status-badge {
+    font-family: var(--font-mono); font-size: 0.7rem;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    padding: 4px 12px; border: 1px solid currentColor;
+  }
+
+  /* ─── CHART ─── */
+  .chart-container {
+    position: relative; height: 280px;
+  }
+
+  /* ─── EXPLANATION ─── */
+  .explanation-block {
+    background: rgba(0,245,255,0.03);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--cyan);
+    padding: 1.25rem 1.5rem;
+    margin-top: 1.25rem;
+    font-family: var(--font-body); font-size: 0.95rem;
+    color: var(--text); line-height: 1.7;
+  }
+
+  /* ─── FACTORS ─── */
+  .factors-grid { display: grid; gap: 0.6rem; margin-top: 1.25rem; }
+
+  .factor-item {
+    display: flex; align-items: flex-start; gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    background: rgba(0,245,255,0.02);
+    border: 1px solid rgba(0,245,255,0.1);
+    font-size: 0.88rem; color: var(--text);
+    transition: all 0.2s;
+    animation: slideIn 0.4s ease both;
+  }
+
+  .factor-item:hover { border-color: var(--cyan); background: rgba(0,245,255,0.05); }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-12px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .factor-icon { color: var(--cyan); flex-shrink: 0; font-size: 0.8rem; margin-top: 2px; }
+
+  /* ─── ACTION BUTTONS ─── */
+  .action-buttons {
+    display: flex; gap: 1rem; margin-top: 2rem;
+  }
+
+  .btn-action {
+    flex: 1;
+    padding: 0.8rem 1.5rem;
+    background: transparent;
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    font-family: var(--font-display); font-size: 0.75rem;
+    font-weight: 700; letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-decoration: none;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-action:hover {
+    background: var(--cyan-dim);
+    box-shadow: 0 0 20px var(--cyan-glow);
+    transform: translateY(-2px);
+  }
+
+  .btn-action.secondary {
+    border-color: var(--text-dim);
+    color: var(--text-dim);
+  }
+
+  .btn-action.secondary:hover {
+    background: rgba(200,232,245,0.1);
+    border-color: var(--text);
+    color: var(--text);
+  }
+
+  /* ─── NO DATA STATE ─── */
+  .no-data {
+    text-align: center; padding: 4rem 2rem;
+    color: var(--text-dim);
+  }
+
+  .no-data-icon {
+    font-size: 4rem; margin-bottom: 1rem;
+    opacity: 0.5;
+  }
+
+  .no-data-text {
+    font-family: var(--font-mono); font-size: 0.9rem;
+    letter-spacing: 0.1em;
+    margin-bottom: 2rem;
+  }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--cyan); }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 1100px) {
+    .grid { grid-template-columns: 1fr; }
+    .metrics-grid { grid-template-columns: 1fr 1fr 1fr; }
+  }
+
+  @media (max-width: 700px) {
+    .wrapper { padding: 1rem; }
+    header { padding: 1rem 1.25rem; flex-wrap: wrap; gap: 1rem; }
+    .metrics-grid { grid-template-columns: 1fr 1fr; }
+    .metric-value { font-size: 1.8rem; }
+    .header-right { display: none; }
+    .logo-text h1 { font-size: 1.2rem; }
+    .nav-bar { flex-wrap: wrap; gap: 1rem; }
+  }
+
+  /* ─── NOISE TEXTURE ─── */
+  .noise {
+    position: fixed; inset: 0; z-index: 1;
+    pointer-events: none; opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  }
+
+  /* ─── PULSE RING ─── */
+  .pulse-ring {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    width: 300px; height: 300px;
+    border-radius: 50%;
+    border: 1px solid rgba(0,245,255,0.06);
+    animation: ringPulse 6s ease-in-out infinite;
+    pointer-events: none; z-index: 0;
+  }
+
+  .pulse-ring:nth-child(2) { animation-delay: 2s; }
+  .pulse-ring:nth-child(3) { animation-delay: 4s; }
+
+  @keyframes ringPulse {
+    0% { transform: translate(-50%,-50%) scale(0.8); opacity: 0.3; }
+    50% { transform: translate(-50%,-50%) scale(1.5); opacity: 0; }
+    100% { transform: translate(-50%,-50%) scale(0.8); opacity: 0.3; }
+  }
+</style>
+</head>
+<body>
+
+<div class="noise"></div>
+<div class="ambient ambient-1"></div>
+<div class="ambient ambient-2"></div>
+<div class="ambient ambient-3"></div>
+<div class="pulse-ring"></div>
+<div class="pulse-ring"></div>
+<div class="pulse-ring"></div>
+
+<div class="wrapper">
+
+  <!-- ── HEADER ── -->
+  <header>
+    <div class="logo-block">
+      <div class="hex-icon">
+        <svg viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="26,2 50,14 50,38 26,50 2,38 2,14" stroke="rgba(0,245,255,0.5)" stroke-width="1" fill="rgba(0,245,255,0.05)"/>
+          <polygon points="26,8 44,18 44,34 26,44 8,34 8,18" stroke="rgba(0,245,255,0.25)" stroke-width="0.5" fill="none"/>
+        </svg>
+        <span>🧠</span>
+      </div>
+      <div class="logo-text">
+        <h1>NEUROSCAN</h1>
+        <p>Analysis Results Terminal v4.2</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="status-indicator">
+        <div class="dot"></div>
+        <span>ANALYSIS COMPLETE</span>
+      </div>
+      <div class="sys-time">
+        <span id="clock">--:--:-- UTC</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── NAVIGATION ── -->
+  <nav class="nav-bar">
+    <a href="/input" class="nav-item">📊 INPUT</a>
+    <a href="/results" class="nav-item active">📈 RESULTS</a>
+    <a href="/history" class="nav-item">📋 HISTORY</a>
+  </nav>
+
+  <!-- ── MAIN GRID ── -->
+  <div class="grid">
+
+    <!-- RESULTS PANEL -->
+    <section class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Neural Analysis Output</span>
+        <span class="panel-tag">DIAGNOSTIC REPORT</span>
+      </div>
+      <div class="panel-body" id="results-content">
+        <!-- Results will be populated here -->
+      </div>
+      <div class="corner-br"></div>
+    </section>
+
+    <!-- CHART PANEL -->
+    <section class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Comparative Analysis</span>
+        <span class="panel-tag">VISUAL / CHART</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-container">
+          <canvas id="brain-age-chart"></canvas>
+        </div>
+      </div>
+      <div class="corner-br"></div>
+    </section>
+
+  </div><!-- /grid -->
+
+</div><!-- /wrapper -->
+
+<script>
+  // ─── CLOCK ───
+  function updateClock() {
+    const now = new Date();
+    const h = String(now.getUTCHours()).padStart(2,'0');
+    const m = String(now.getUTCMinutes()).padStart(2,'0');
+    const s = String(now.getUTCSeconds()).padStart(2,'0');
+    document.getElementById('clock').textContent = `${h}:${m}:${s} UTC`;
+  }
+  setInterval(updateClock, 1000); updateClock();
+
+  // ─── LOAD RESULTS ───
+  let chart = null;
+
+  function loadResults() {
+    const stored = sessionStorage.getItem('scanResults');
+    if (!stored) {
+      showNoData();
+      return;
+    }
+
+    const { input, result } = JSON.parse(stored);
+    renderResults(input, result);
+  }
+
+  function showNoData() {
+    document.getElementById('results-content').innerHTML = `
+      <div class="no-data">
+        <div class="no-data-icon">📊</div>
+        <div class="no-data-text">NO SCAN DATA AVAILABLE</div>
+        <a href="/input" class="btn-action">INITIATE NEW SCAN</a>
+      </div>
+    `;
+  }
+
+  function renderResults(input, result) {
+    const { brain_age, age_difference, risk, risk_score, risk_class, risk_color, explanation, reasons } = result;
+
+    const resultsHTML = `
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="metric-label">Chrono Age</div>
+          <div class="metric-value">${input.age}</div>
+          <div class="metric-unit">years</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Brain Age</div>
+          <div class="metric-value ${getMetricClass(age_difference)}">${Math.round(brain_age)}</div>
+          <div class="metric-unit">years</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Age Gap</div>
+          <div class="metric-value ${getMetricClass(age_difference)}">${(age_difference >= 0 ? '+' : '') + age_difference.toFixed(1)}</div>
+          <div class="metric-unit">Δ years</div>
+        </div>
+      </div>
+
+      <div class="risk-section">
+        <div class="risk-header">
+          <span class="risk-label">Cognitive Risk Index</span>
+          <span class="risk-pct">${Math.min(risk_score || 0, 100)}%</span>
+        </div>
+        <div class="risk-bar-track">
+          <div class="risk-bar-fill ${risk_class || 'low'}" style="width: ${Math.min(risk_score || 0, 100)}%"></div>
+        </div>
+        <div class="risk-status">
+          <span class="status-badge" style="color: ${risk_color || '#00ff88'}; border-color: ${risk_color || '#00ff88'}">${risk || 'NORMAL'}</span>
+        </div>
+      </div>
+
+      ${explanation ? `<div class="explanation-block">${explanation}</div>` : ''}
+
+      ${reasons && reasons.length > 0 ? `
+        <div class="factors-grid">
+          ${reasons.map((reason, i) => `
+            <div class="factor-item" style="animation-delay: ${i * 0.08}s">
+              <span class="factor-icon">◆</span>
+              <span>${reason}</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+
+      <div class="action-buttons">
+        <a href="/input" class="btn-action">NEW SCAN</a>
+        <button onclick="downloadReport()" class="btn-action secondary">DOWNLOAD REPORT</button>
+      </div>
+    `;
+
+    document.getElementById('results-content').innerHTML = resultsHTML;
+    buildChart(input.age, Math.round(brain_age));
+  }
+
+  function getMetricClass(gap) {
+    if (gap > 10) return 'danger';
+    if (gap > 4) return 'warn';
+    if (gap < -2) return 'good';
+    return '';
+  }
+
+  function buildChart(chronoAge, brainAge) {
+    const ctx = document.getElementById('brain-age-chart').getContext('2d');
+    if (chart) chart.destroy();
+
+    const labels = [];
+    const avgData = [];
+    const minAge = Math.max(18, chronoAge - 15);
+    const maxAge = Math.min(95, chronoAge + 15);
+    for (let a = minAge; a <= maxAge; a += 2) {
+      labels.push(a);
+      avgData.push(a);
+    }
+
+    chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Ideal (Brain = Age)',
+            data: avgData,
+            borderColor: 'rgba(0,245,255,0.3)',
+            borderWidth: 1,
+            borderDash: [6,4],
+            pointRadius: 0,
+            fill: false,
+          },
+          {
+            label: 'Patient',
+            data: labels.map(l => l === chronoAge ? brainAge : null),
+            borderColor: '#ff2d55',
+            backgroundColor: 'rgba(255,45,85,0.8)',
+            pointRadius: labels.map(l => l === chronoAge ? 10 : 0),
+            pointHoverRadius: 14,
+            showLine: false,
+            fill: false,
+          }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        animation: { duration: 1000, easing: 'easeOutQuart' },
+        plugins: {
+          legend: {
+            labels: {
+              color: 'rgba(200,232,245,0.6)',
+              font: { family: "'Share Tech Mono'", size: 11 },
+              boxWidth: 20,
+            }
+          },
+          tooltip: {
+            backgroundColor: 'rgba(5,10,15,0.95)',
+            borderColor: 'rgba(0,245,255,0.4)',
+            borderWidth: 1,
+            titleColor: '#00f5ff',
+            bodyColor: 'rgba(200,232,245,0.8)',
+            titleFont: { family: "'Orbitron'", size: 11 },
+            bodyFont: { family: "'Share Tech Mono'", size: 11 },
+            callbacks: {
+              label: ctx => {
+                if (ctx.dataset.label === 'Patient') return ` Brain Age: ${brainAge} yrs | Chrono: ${chronoAge} yrs`;
+                return ` Expected: ${ctx.parsed.y} yrs`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            title: { display: true, text: 'Chronological Age', color: 'rgba(200,232,245,0.5)', font: { family: "'Share Tech Mono'", size: 10 } },
+            ticks: { color: 'rgba(200,232,245,0.4)', font: { family: "'Share Tech Mono'", size: 10 } },
+            grid: { color: 'rgba(0,245,255,0.06)' },
+          },
+          y: {
+            title: { display: true, text: 'Brain Age (yrs)', color: 'rgba(200,232,245,0.5)', font: { family: "'Share Tech Mono'", size: 10 } },
+            ticks: { color: 'rgba(200,232,245,0.4)', font: { family: "'Share Tech Mono'", size: 10 } },
+            grid: { color: 'rgba(0,245,255,0.06)' },
+          }
+        }
+      }
+    });
+  }
+
+  function downloadReport() {
+    const stored = sessionStorage.getItem('scanResults');
+    if (!stored) return;
+
+    const { input, result } = JSON.parse(stored);
+    const report = `
+NEUROSCAN BRAIN AGE ANALYSIS REPORT
+=====================================
+Generated: ${new Date().toISOString()}
+
+PATIENT DATA:
+- Chronological Age: ${input.age} years
+- Gender: ${input.gender}
+- Education: ${input.education}
+- MMSE Score: ${input.mmse}
+- MoCA Score: ${input.moca}
+- Blood Pressure: ${input.bp}
+- BMI: ${input.bmi}
+- Blood Glucose: ${input.glucose} mg/dL
+- Neurological History: ${input.neuro_history}
+- Physical Activity: ${input.activity}
+
+RESULTS:
+- Estimated Brain Age: ${Math.round(result.brain_age)} years
+- Age Difference: ${(result.age_difference >= 0 ? '+' : '') + result.age_difference.toFixed(1)} years
+- Risk Category: ${result.risk}
+- Cognitive Risk Index: ${result.risk_score}%
+
+${result.explanation || ''}
+
+KEY FACTORS:
+${result.reasons ? result.reasons.map(r => `- ${r}`).join('\n') : 'No significant factors identified.'}
+
+=====================================
+This report is generated by NEUROSCAN v4.2
+For medical reference only. Consult healthcare professionals.
+    `;
+
+    const blob = new Blob([report], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `neuroscan_report_${new Date().getTime()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Load results when page loads
+  document.addEventListener('DOMContentLoaded', loadResults);
+</script>
+</body>
+</html>
